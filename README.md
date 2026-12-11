@@ -1,103 +1,73 @@
-<div align="center">
+<h1 align="center">
+  <img src="docs/showcase/cover.png" alt="Employee Attendance &amp; Analytics API — FastAPI and MongoDB" width="100%">
+</h1>
 
-# Employee Attendance & Analytics API
+<h3 align="center">From the first punch to the monthly attendance report</h3>
 
-**Attendance that stays correct across midnight, concurrent requests and missing records.**
+<p align="center">
+  <a href="https://www.python.org/"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white"></a>
+  <a href="https://fastapi.tiangolo.com/"><img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-REST%20API-009688?style=flat-square&amp;logo=fastapi&amp;logoColor=white"></a>
+  <a href="https://www.mongodb.com/"><img alt="MongoDB 6.0 and 7" src="https://img.shields.io/badge/MongoDB-6.0%20%7C%207-47A248?style=flat-square&amp;logo=mongodb&amp;logoColor=white"></a>
+  <a href="openapi.yaml"><img alt="OpenAPI 3.0.3 contract" src="https://img.shields.io/badge/OpenAPI-3.0.3-435C14?style=flat-square&amp;logo=openapiinitiative&amp;logoColor=white"></a>
+  <a href="https://github.com/Sushantku1099/employee-attendance-analytics-api/actions/workflows/verify.yml"><img alt="Verify assignment workflow status" src="https://github.com/Sushantku1099/employee-attendance-analytics-api/actions/workflows/verify.yml/badge.svg?branch=main"></a>
+</p>
 
-A FastAPI + MongoDB implementation of the HROne Software Engineer assignment.
-Employee management, attendance corrections, four aggregation reports and real query-plan evidence.
+<p align="center">
+  <a href="#api-preview">API preview</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#api-reference">API reference</a> ·
+  <a href="#design">Design</a> ·
+  <a href="#verification">Verification</a>
+</p>
 
-[![Verify assignment](https://github.com/Sushantku1099/employee-attendance-analytics-api/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Sushantku1099/employee-attendance-analytics-api/actions/workflows/verify.yml)
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-6.0%20%7C%207-47A248?logo=mongodb&logoColor=white)
+Built for the HROne Software Engineer assignment, this REST API tracks employee attendance across overnight shifts, keeps an audit history for manual corrections, and computes four attendance reports in MongoDB.
 
-[Quick start](#quick-start) · [API reference](#api-reference) · [Design](#design) · [Verification](#verification) · [Limitations](#limitations)
+| Shift-aware attendance | Corrections with history | MongoDB analytics |
+| --- | --- | --- |
+| Assign punches to IST shift dates and calculate late minutes, overtime, and half-days. | Recalculate derived fields and append the changes in the same atomic update. | Query employee summaries, department summaries, late rankings, and daily trends. |
 
-</div>
+## API preview
 
-> **Seed warning:** `sample_seed.py` deletes collection contents. Never run it against a valuable database. The regression runner does not use it.
+[![The running FastAPI Swagger UI with employee, attendance, analytics, and admin operations](docs/showcase/swagger-overview.jpg)](docs/showcase/swagger-overview.jpg)
 
-## At a glance
+*Swagger UI captured from the API running locally. The monthly report below comes from two attendance records for a synthetic employee.*
 
-| Delivered | Evidence |
-|---|---|
-| **12 API operations** | Employees, attendance, analytics, health and explain |
-| **4 aggregation reports** | Calculations run in MongoDB rather than Python collection loops |
-| **67 unittest tests + 38 helper checks per CI job** | Actual HTTP requests, production helpers and schema comparisons |
-| **100,000 synthetic attendance logs** | Seven real executionStats plans checked for root and lookup collection scans |
-| **MongoDB 6.0.28 and 7.0.43** | Both verified with Python 3.11.17 |
-| **One application file** | All application code in [`app/main.py`](app/main.py) |
+<details>
+<summary><strong>See a live monthly-report response</strong></summary>
 
-These are observed fixture results, not a claim that every possible input or hidden grading case passes.
+[![Swagger UI showing HTTP 200 for an employee monthly attendance report](docs/showcase/monthly-response.jpg)](docs/showcase/monthly-response.jpg)
+
+</details>
 
 ## Quick start
 
-### Run the API
-
-Use **Python 3.11+**, an available **MongoDB 6.0+** instance and the repository root as your working directory.
+Use Python 3.11+ and a running MongoDB 6.0+ instance. Set `MONGO_URI` to your server and `MONGO_DB` to the database you want to use.
 
 ```bash
+git clone https://github.com/Sushantku1099/employee-attendance-analytics-api.git
+cd employee-attendance-analytics-api
+python3.11 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 export MONGO_URI=mongodb://localhost:27017
 export MONGO_DB=attendance_db
-python -m uvicorn app.main:app --port 8000
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-| Local URL | Purpose |
-|---|---|
-| [`/health`](http://localhost:8000/health) | Readiness: 200 when MongoDB answers a ping, otherwise 503 |
-| [`/docs`](http://localhost:8000/docs) | Interactive FastAPI documentation |
-| [`/openapi.json`](http://localhost:8000/openapi.json) | Generated API schema |
+[Open Swagger UI](http://127.0.0.1:8000/docs) · [Check readiness](http://127.0.0.1:8000/health) · [View generated OpenAPI](http://127.0.0.1:8000/openapi.json)
 
-A local `.env` is optional; real environment variables take priority. Startup creates indexes idempotently. No manual database setup or seed step is required.
+Startup creates the indexes automatically. You can use a local `.env`, with shell environment variables taking precedence.
 
-### Run the isolated verification suite
-
-With requirements already installed, Docker running and the `mongo:7` image already available:
-
-```bash
-python -B verify_phase3.py
-```
-
-**This is the authoritative test command.** It starts its own API and fresh MongoDB container, allocates a loopback port and unique database, overrides inherited database settings, and removes only its own process/container on completion or failure. It never uses your application database and installs nothing.
-
-For the same suite against an already available MongoDB 6 image:
-
-```bash
-python -B verify_phase3.py --mongo-image mongo:6.0
-```
-
-CI installs from the same `requirements.txt`, pulls its selected image, and runs this isolated runner on both versions.
-
-## API reference
-
-The supplied [`openapi.yaml`](openapi.yaml) defines the authoritative paths, parameters, schemas and business rules. Start the API and use `/docs` to try requests.
-
-| Method | Endpoint | Purpose | Success |
-|---|---|---|---|
-| `GET` | `/health` | MongoDB readiness | `200` |
-| `POST` | `/employees` | Create an employee with a customer-supplied code | `201` |
-| `GET` | `/employees` | Filter by department; paginate by employee code | `200` |
-| `POST` | `/attendance/punch-in` | Create the attendance day's record | `201` |
-| `POST` | `/attendance/punch-out` | Close the latest eligible record | `200` |
-| `GET` | `/attendance` | Filter by employee, dates and status; paginate | `200` |
-| `PATCH` | `/attendance/{emp_code}/{date}` | Correct a record and append its history | `200` |
-| `GET` | `/analytics/employees/{emp_code}/monthly` | Employee working days and attendance totals | `200` |
-| `GET` | `/analytics/departments/summary` | Department headcount and attendance summary | `200` |
-| `GET` | `/analytics/leaderboard/late` | Competition-ranked late employees | `200` |
-| `GET` | `/analytics/departments/{department}/trend` | Daily rates and seven-day moving average | `200` |
-| `GET` | `/admin/explain/{endpoint}` | Raw executionStats for the actual query | `200` |
-
-Missing resources return `404`, conflicts `409`, and invalid requests `422` where specified by the contract. Only health declares a `503` response.
+> [!WARNING]
+> The API and test runner work without `sample_seed.py`. The seed script clears collection contents. Use it only against a disposable database.
 
 <details>
-<summary><strong>Example: create an employee and record a punch-in</strong></summary>
+<summary><strong>Try creating an employee and recording a punch</strong></summary>
 
-Run against the database you selected for normal API use. These requests create records.
+These requests write to the database selected for local API use.
 
 ```bash
-curl -X POST http://localhost:8000/employees \
+curl -X POST http://127.0.0.1:8000/employees \
   -H 'Content-Type: application/json' \
   -d '{
     "emp_code": "EMP7001",
@@ -107,70 +77,93 @@ curl -X POST http://localhost:8000/employees \
     "joined_on": "2026-07-01"
   }'
 
-curl -X POST http://localhost:8000/attendance/punch-in \
+curl -X POST http://127.0.0.1:8000/attendance/punch-in \
   -H 'Content-Type: application/json' \
   -d '{"emp_code": "EMP7001", "status": "PRESENT"}'
 ```
 
-Omitting `punched_at` uses the server clock. Explicit `null` is rejected. Reusing an existing employee code returns `409`.
+Omit `punched_at` to use the server clock. Explicit timestamps use integer epoch milliseconds. An explicit `null` returns `422`. Reusing an employee code returns `409`.
 
 </details>
+
+## API reference
+
+The 12 operations and their request and response schemas are defined in the [OpenAPI contract](openapi.yaml).
+
+| Area | Method and path | Result |
+| --- | --- | --- |
+| Readiness | `GET /health` | `200` when MongoDB responds, `503` otherwise |
+| Employees | `POST /employees` | `201` · create an employee with a supplied code |
+| Employees | `GET /employees` | `200` · filter by department and paginate by employee code |
+| Attendance | `POST /attendance/punch-in` | `201` · start the attendance record for a shift date |
+| Attendance | `POST /attendance/punch-out` | `200` · close the latest eligible record |
+| Attendance | `GET /attendance` | `200` · filter by employee, dates, or status and paginate |
+| Attendance | `PATCH /attendance/{emp_code}/{date}` | `200` · correct a record and append audit history |
+| Analytics | `GET /analytics/employees/{emp_code}/monthly` | `200` · monthly attendance and working days for one employee |
+| Analytics | `GET /analytics/departments/summary` | `200` · department headcount and monthly attendance |
+| Analytics | `GET /analytics/leaderboard/late` | `200` · monthly late-minute rankings, with ties |
+| Analytics | `GET /analytics/departments/{department}/trend` | `200` · daily attendance and a seven-day moving average |
+| Admin | `GET /admin/explain/{endpoint}` | `200` · raw MongoDB `executionStats` for the selected query |
+
+Where specified by the contract, missing resources return `404`, conflicts return `409`, and invalid inputs return `422`.
 
 ## Design
 
 ```mermaid
 flowchart LR
-    HTTP[HTTP request] --> API[FastAPI · app/main.py]
-    API --> E[(employees)]
-    API --> A[(attendance_logs)]
-    API --> Q[Shared query builders]
-    Q --> Reports[Aggregation reports]
-    Q --> Explain[executionStats explain]
+    A["HTTP request"] --> B["FastAPI"]
+    B --> C["Employee and attendance operations"]
+    C --> D[("MongoDB")]
+    B --> E["Analytics and explain"]
+    E --> F["Shared query builders"]
+    F --> D
 ```
 
-| Concern | Implementation |
-|---|---|
-| **Identity** | `emp_code` identifies employees; attendance records use `(emp_code, date)`. MongoDB IDs are internal, except raw plan fields retained in explain output. |
-| **Duplicate prevention** | Unique indexes on `employees.emp_code` and `attendance_logs.(emp_code, date)`. Concurrent inserts rely on MongoDB enforcement. |
-| **Safe updates** | Punch-outs and corrections match the record read earlier. A stale update returns `409`; a correction saves fields and appends history atomically. |
-| **Punch-out selection** | The latest eligible record is selected even when closed. Repeated punch-out returns `409` rather than closing an older open shift. |
-| **Audit trail** | Manual corrections append exactly one entry containing only actual changes. Punch-in/out do not append history. |
-| **Analytics** | MongoDB pipelines read stored derived values. Employees without logs still contribute to eligible headcount. |
-| **Explain** | Reports and explain use shared builders with the same filters, sort, pagination and index hints. BSON plan values retain Extended JSON representation. |
+- **Attendance dates and clock rules.** Calendar dates and shift calculations use IST. A punch before an overnight shift ends belongs to the previous attendance date. MongoDB stores UTC timestamps at whole-second precision.
+- **Concurrent writes.** Unique indexes enforce one employee code and one record per employee per shift date. Punch-out and correction match the record read earlier, so a stale update returns `409`. A repeat punch-out returns `409` when the latest eligible record is already closed.
+- **Audit history.** A manual correction saves the recalculated fields and adds one history entry with the values that changed.
+- **Reports and explain.** Employees with zero logs still count toward eligible headcount. The daily trend includes weekends and dates without records. Reports and explain share filters, sorting, pagination, and index hints through the same query builders.
 
-### Business rules worth checking in a walkthrough
+<details>
+<summary><strong>Business rules and edge cases</strong></summary>
 
-| Rule | Required behavior |
-|---|---|
-| **Time and dates** | API instants are strict integer epoch milliseconds; stored instants are UTC BSON datetimes truncated to whole seconds. Calendar dates and shifts use IST. |
-| **Overnight shifts** | A punch before an overnight shift's end belongs to the previous attendance date. |
-| **Late grace** | Exactly 10 minutes is allowed. At 09:40:01 for a 09:30 shift, late minutes equal 10. |
-| **Overtime** | Count whole minutes past shift end only once the delay reaches 30 minutes. |
-| **Half day** | Rounded work hours below 4.50 count as half a present day. |
-| **Rounding** | Half-up: two decimal places for reported numbers, four for rates. |
-| **Working days** | Monday–Friday, adjusted for joining date. Weekend records can still contribute late/overtime totals. |
-| **Ranking** | Ties use competition ranks such as `1, 2, 2, 4`; the limit applies to rank, so ties may return extra rows. |
-| **Trend gaps** | Every calendar day appears, including weekends and dates without logs. |
-| **Pagination** | Page starts at 1; page size defaults to 20, maximum 100; total reflects the applied filters. |
+| Rule | Behavior |
+| --- | --- |
+| Late grace | Exactly 10 minutes is allowed. For a 09:30 shift, a punch at 09:40:01 records 10 late minutes. |
+| Overtime | Count whole minutes past shift end once the delay reaches 30 minutes. |
+| Half day | Rounded work hours below 4.50 count as half a present day. |
+| Rounding | Half-up to two decimal places for report values and four for rates. |
+| Working days | Monday–Friday, adjusted for joining date. Weekend records can contribute late and overtime totals. |
+| Leaderboard | Competition ranking uses ranks such as `1, 2, 2, 4`. A tie at the rank limit can return extra rows. |
+| Pagination | Pages start at 1. Page size defaults to 20 and caps at 100. The total counts records matching the filters. |
+
+</details>
+
+[Application source](app/main.py) · [Design decisions](DECISIONS.md) · [Data model](DATA_MODEL.md)
 
 ## Verification
 
-### Verified merged-main build
+The [10 October 2026 main-push workflow run](https://github.com/Sushantku1099/employee-attendance-analytics-api/actions/runs/38029819710) verified commit [`8ba3aa7`](https://github.com/Sushantku1099/employee-attendance-analytics-api/commit/8ba3aa74a25b5350b13eb7e284f637fa95788a79).
 
-[**Successful automatic main-push matrix run →**](https://github.com/Sushantku1099/employee-attendance-analytics-api/actions/runs/38029819710)
+| Check | Observed result |
+| --- | --- |
+| Python 3.11.17 with MongoDB 6.0.28 and 7.0.43 | **67 unittest tests and 38 helper checks passed per CI job** |
+| Seven `executionStats` plans on **100,000 synthetic attendance logs** | Zero root or lookup collection scans in the tested plans |
+| Six parallel punch-outs for one record | One `200` and five `409` responses |
+| Served OpenAPI compared with the supplied contract | Zero normalized structural differences across the fields compared |
 
-Commit: [`8ba3aa74a25b5350b13eb7e284f637fa95788a79`](https://github.com/Sushantku1099/employee-attendance-analytics-api/commit/8ba3aa74a25b5350b13eb7e284f637fa95788a79) · 10 October 2026 · Event: `push`
+Both jobs also checked startup and indexes, analytics on an empty database, and the repeat punch-out behavior when an older shift is still open. [Detailed verification and scope](REVIEW.md#current-verified-baseline)
 
-| Environment | Observed result |
-|---|---|
-| Python 3.11.17 + MongoDB 6.0.28 | **67 unittest tests + 38 helper checks passed** |
-| Python 3.11.17 + MongoDB 7.0.43 | **67 unittest tests + 38 helper checks passed** |
+### Run the isolated suite
 
-Both jobs also passed empty-database analytics, startup/index checks, served-schema equality and representative query plans. The closed-latest-record regression passed. Six parallel punch-outs produced one `200` and five `409` responses. The logs confirm removal of each run's disposable container.
+Install the requirements, start Docker, and pull the image you intend to test. The runner starts a disposable MongoDB container and API on a loopback port, overrides inherited database settings, and cleans up its own resources.
 
-The permanent comparator found **zero normalized structural differences**, with no field exceptions. It compares paths, methods, parameter collections, request/response schemas, required fields and constraints. Metadata and equivalent schema representations are normalized; this is not byte-for-byte OpenAPI equality or a proof of runtime behavior.
+```bash
+docker pull mongo:7
+python -B verify_phase3.py
+```
 
-[Workflow](.github/workflows/verify.yml) · [Detailed verification history](REVIEW.md) · [Implementation decisions](DECISIONS.md)
+For the same suite on MongoDB 6, pull `mongo:6.0` and run `python -B verify_phase3.py --mongo-image mongo:6.0`. [Runner](verify_phase3.py) · [CI workflow](.github/workflows/verify.yml)
 
 <details>
 <summary><strong>Database-free checks</strong></summary>
@@ -183,28 +176,24 @@ python -B phase2_unit_tests.py
 python -B phase3_schema_tests.py
 ```
 
-Tests import production helpers/models rather than maintaining duplicate implementations. Integration suites are separate and should be invoked through the isolated runner.
-
 </details>
 
 ## Repository guide
 
-| File | Role |
-|---|---|
+| File | Purpose |
+| --- | --- |
 | [`PROBLEM_STATEMENT.docx`](PROBLEM_STATEMENT.docx) | Assignment instructions and submission requirements |
-| [`openapi.yaml`](openapi.yaml) | Authoritative HTTP contract and R1–R10 |
-| [`DATA_MODEL.md`](DATA_MODEL.md) | Supplied collection shapes, seeded data rules and examples |
-| [`app/main.py`](app/main.py) | All application code |
-| [`verify_phase3.py`](verify_phase3.py) | Full isolated regression runner |
-| [`REVIEW.md`](REVIEW.md) | Findings, fixes, commands, results and dated history |
-| [`DECISIONS.md`](DECISIONS.md) | Design choices for the live walkthrough |
-| [`sample_data/`](sample_data/) | Supplied sample documents; preserved for evaluation |
+| [`openapi.yaml`](openapi.yaml) | HTTP contract and business rules R1–R10 |
+| [`DATA_MODEL.md`](DATA_MODEL.md) · [`sample_data/`](sample_data/) | Supplied data model and sample documents |
+| [`app/main.py`](app/main.py) | FastAPI routes, database operations, and aggregation pipelines |
+| [`DECISIONS.md`](DECISIONS.md) · [`REVIEW.md`](REVIEW.md) | Walkthrough notes and verification history |
 
-## Limitations
+<details>
+<summary><strong>Verification scope and limitations</strong></summary>
 
-- **Reproducibility:** requirements use lower bounds rather than a verified lock; MongoDB image tags remain mutable. CI proves the installation it ran, not bit-for-bit reproducibility.
-- **Database outages:** health returns `503`; other routes do not translate connectivity failures into a uniform response. No undocumented response codes were added.
-- **Schema comparator:** external references, self-referential schema cycles and unused component definitions are outside its supported comparison scope.
-- **Unverified scenarios:** hidden grader data, long-history stress, cold index creation on 100,000 preseeded logs and every deployment/filter combination.
+- Dependency versions use lower bounds and MongoDB image tags are mutable.
+- `/health` maps database connectivity failures to `503`. Other operations may surface connectivity failures differently.
+- The schema comparator handles acyclic local references. External references, reference cycles, and standalone comparison of unused components are outside its scope.
+- The recorded runs cover the documented fixtures. Hidden grader inputs, long-history stress, and cold index creation on 100,000 preseeded logs remain unverified.
 
-Keep secrets, `.env`, environments, caches, Dockerfiles and dumps out of the submission. Required assignment documents and supplied samples remain in the repository. No hidden-grader result or evaluation score is claimed.
+</details>
